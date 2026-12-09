@@ -157,10 +157,14 @@ class RoadNetwork:
     def check_receipt(self, scope, order, serial, *, admitted, authority):
         if (not self.__at(scope,authority) or order is None or order is not self.__order
                 or not self.__fresh(serial) or type(admitted) is not bool
-                or serial - order.witness.at > WINDOW or self.__witness_for(order.route) is not order.witness):
+                or self.__witness_for(order.route) is not order.witness):
             return Turn('unmatched_receipt','Вход не подтверждён.')
         self.__order = None
         self.__rev = serial
+        # A matching, authenticated receipt has arrived even if its evidence is now too old.
+        # Retire the ticket and record the time; otherwise an earlier serial can revive it.
+        if serial - order.witness.at > WINDOW:
+            return Turn('expired_receipt','Подтверждение уже устарело. Нужна другая свежая проверка.')
         self.__spent.add(order.witness.kind)
         if not admitted:
             return Turn('gate_declined','Не пропущу. Это подтверждение не даёт разрешения на вход.')

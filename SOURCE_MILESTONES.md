@@ -7,3 +7,4 @@ These are verified source-archive snapshots imported now, not original Git commi
 - Exercise the Valley route without hiring Biff — `ca77601763d701e8e29e36d6e924c1296f5ef221fd8d4b6f50c77fbb7659b2cc`
 - Exercise harbor food and ritual preparation alternatives — `70e669fcd4ca85a6976b1fe54565d6167afde8b5c0abdff3206f5c450f5a5fa9`
 - Add regional steps and bounded Russian input — `1862cf0551774a4f153d37859956f7f3a1e221f5f2f8989e9facdf486f26a581`
+- Retire closed pirate scenes and expired admissions — `6e5a06d4425cb64ae589233bade813db2d56d8f6f963d9cc42587652980b437c`
