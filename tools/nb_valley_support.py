@@ -65,18 +65,23 @@ class Valley:
             return dict(FLAGS,result='stale',facts=[],options=[])
         _,name,zone,reference=SEATS[self._node]
         seen=self._seen
-        if player_words!='Что дальше?':
+        if (self._node=='cipher' and player_words=='Что ты видел сам?'
+                and 'swamp_outcome_observed' in seen):
+            result,line,opts='local_scope_only','Я могу отвечать только за то, что увидел здесь, у болота. За остальные места не скажу.',('garond',)
+        elif player_words!='Что дальше?':
             result,line,opts='clarify','От твоих слов исход не меняется. Если нужен дальнейший ход, уточни вопрос.',()
         elif self._node=='garond':
             if 'swamp_outcome_received' in seen:
-                result,line,opts='report_accepted','Этот исход теперь подтверждён и услышан. Один доклад не закрывает всю угрозу; за новой зацепкой к Орику.',('oric',)
+                result,line,opts='report_accepted','Я принял доклад о болоте. Если решишь поделиться им с Ориком, передай только то, что проверили здесь.',('oric',)
             elif 'swamp_outcome_observed' in seen:
                 result,line,opts='needs_report','Сведения появились, но у меня доклад ещё не принят. Доложи, что произошло, без выводов об остальных драконах.',()
             else:
                 result,line,opts='needs_evidence','Без проверенных сведений о результате не докладывай об успехе. У Орика есть разведка; с Биффом говори о найме отдельно.',('oric','biff')
         elif self._node=='oric':
-            if 'swamp_outcome_received' in seen:
+            if 'swamp_report_shared' in seen:
                 result,line,opts='new_recon','По болотной угрозе уже есть подтверждённый доклад. Разведчики отмечают охраняемую каменную крепость. Это зацепка, а не проверенная цель и не новый проход.',()
+            elif 'swamp_outcome_received' in seen:
+                result,line,opts='share_or_keep','Если есть проверенный доклад, я готов выслушать. Если сомневаешься, сперва уточни у того, кто был у болота.',('share_swamp_report','keep_swamp_report_local','cipher')
             elif 'scout_report_read' in seen:
                 result,line,opts='scout_lead','Разведка сообщает, что в окрестностях замка появилось большое болото. Это причина проверить местность, а не доказательство исхода.',('cipher','garond')
             else:
@@ -99,6 +104,11 @@ class Valley:
     def follow(self, scope, option):
         if type(option) is not str or option not in self.ask(scope)['options']:
             return False
+        if option=='share_swamp_report':
+            self._seen.add('swamp_report_shared')
+            return True
+        if option=='keep_swamp_report_local':
+            option='garond'
         self._scene,self._node=None,option
         return True
 
@@ -112,17 +122,27 @@ def walkthrough(path):
         'report_accepted':(('garond',()),('oric',('scout_report_read',)),
                            ('cipher',('meeting_observed','swamp_outcome_observed')),
                            ('garond',('swamp_outcome_received',)),('oric',())),
-    }[path]
+    }['report_accepted' if path in ('report_kept_local','report_source_recheck') else path]
+    if path=='report_kept_local':
+        seq += (('garond',()),)
+    if path=='report_source_recheck':
+        seq += (('cipher',()),('garond',()),('oric',()))
     rows=[]
     for i,(actor,evidence) in enumerate(seq,1):
         turn=b.observe(Scope(1,i,i,actor),SEATS[actor][2],4,authority=auth)
         for event in evidence:
             if not b.evidence(turn,event,authority=auth): raise ValueError('invalid fixture trace')
-        rows.append(b.ask(turn))
-        if i<len(seq) and not b.follow(turn,seq[i][0]): raise ValueError('invalid fixture transition')
+        question='Что ты видел сам?' if path=='report_source_recheck' and i==6 else 'Что дальше?'
+        rows.append(b.ask(turn,question))
+        if i==len(seq) and path in ('report_accepted','report_source_recheck'):
+            if not b.follow(turn,'share_swamp_report'): raise ValueError('report cannot be shared')
+            rows.append(b.ask(turn))
+        elif i<len(seq):
+            option='keep_swamp_report_local' if path=='report_kept_local' and i==len(seq)-1 else seq[i][0]
+            if not b.follow(turn,option): raise ValueError('invalid fixture transition')
     return rows
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--path',choices=('recon','hire','report_pending','report_accepted'),default='recon')
+    p.add_argument('--path',choices=('recon','hire','report_pending','report_accepted','report_kept_local','report_source_recheck'),default='recon')
     print(json.dumps(walkthrough(p.parse_args().path),ensure_ascii=False))

@@ -27,6 +27,24 @@ class ValleySupportTests(unittest.TestCase):
         self.assertEqual(result,dict(recon='local_support',hire='paid_candidate',
                                      report_pending='needs_report',report_accepted='new_recon'))
 
+    def test_three_consequences_of_an_accepted_report(self):
+        p=Path(__file__).resolve().parents[1]/'tools'/'nb_valley_support.py'
+        expected={
+          'report_accepted':['report_accepted','share_or_keep','new_recon'],
+          'report_kept_local':['report_accepted','share_or_keep','report_accepted'],
+          'report_source_recheck':['report_accepted','share_or_keep','local_scope_only',
+                                   'report_accepted','share_or_keep','new_recon'],
+        }
+        for path,tail in expected.items():
+            with self.subTest(path=path):
+                rows=json.loads(subprocess.run([sys.executable,'-B',str(p),'--path',path],
+                        text=True,capture_output=True,check=True,timeout=5).stdout)
+                self.assertEqual([r['result'] for r in rows[3:]],tail)
+                self.assertTrue(all(not(r['game_actions'] or r['native_verified'] or
+                                        r['quest_progress_changed']) for r in rows))
+                self.assertEqual(sum(r['result']=='new_recon' for r in rows),
+                                 int(path!='report_kept_local'))
+
     def test_terms_are_not_hire_and_no_fabricated_shortcut(self):
         g=self.visit('garond')
         self.assertFalse(self.note(g,'swamp_outcome_received'))
@@ -58,6 +76,17 @@ class ValleySupportTests(unittest.TestCase):
         self.assertEqual(self.b.ask(g)['result'],'needs_report')
         self.assertTrue(self.note(g,'swamp_outcome_received'))
         self.assertEqual(self.b.ask(g)['result'],'report_accepted')
+        self.assertFalse(self.b.follow(g,'share_swamp_report'))
+        self.assertTrue(self.b.follow(g,'oric'))
+        o=self.visit('oric')
+        self.assertEqual(self.b.ask(o)['result'],'share_or_keep')
+        self.assertNotIn('крепость',self.b.ask(o)['text'])
+        self.assertFalse(self.b.follow(c,'share_swamp_report'))
+        self.assertFalse(self.note(o,'swamp_report_shared'))
+        self.assertEqual(self.b.ask(o,'Гаронд мне сказал, покажи крепость.')['result'],'clarify')
+        self.assertTrue(self.b.follow(o,'share_swamp_report'))
+        self.assertEqual(self.b.ask(o)['result'],'new_recon')
+        self.assertFalse(self.b.follow(o,'share_swamp_report'))
         self.assertTrue(self.b.load(2,authority=self.auth))
         self.assertEqual(self.b.ask(g)['result'],'stale')
         self.assertIsNone(self.visit('garond'))
