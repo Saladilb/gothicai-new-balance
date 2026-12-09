@@ -113,7 +113,8 @@ class Harbor:
         return cur
 
 def play(read=input, emit=print):
-    scene = Harbor()
+    from nb_harbor_martin_handoff import HarborHandoff
+    scene = HarborHandoff()
     emit('Вымышленная офлайн-сцена Готики. Не канон, не игровой инвентарь или сейв.')
     while True:
         choices = list(scene.options().items())
