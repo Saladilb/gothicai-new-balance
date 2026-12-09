@@ -19,7 +19,7 @@ class HunterAccount:
 
     def _reset(self):
         self._serial=self._world=0
-        self._turn=self._offer=self._contact=None
+        self._turn=self._offer=self._contact=self._refusal_scene=None
         self._absence=self._seen=self._declined=False
         self._shared=0
 
@@ -54,6 +54,7 @@ class HunterAccount:
             return True
         if event=='help_refused' and self._contact is scope and self._offer is scope and not self._declined:
             self._declined=True
+            self._refusal_scene=scope
             return True
         return False
 
@@ -66,8 +67,11 @@ class HunterAccount:
         if scope.actor=='engrom':
             if self._contact is not scope:
                 return row('no_local_contact','Встречу с Энгромом здесь ещё не наблюдали.', 'check_locally')
-            if self._declined:
+            if self._refusal_scene is scope:
                 return row('refusal_observed','Не трогай меня. Не нужно мне твоей помощи.', 'withdraw','report_reaction')
+            if self._declined:
+                return row('earlier_refusal_only','Мы уже говорили о помощи. К прежнему ответу мне добавить нечего.',
+                           'withdraw','report_reaction')
             if choice=='back_off':
                 self._offer=None
                 return row('stepped_back','Герой отступил; ответ Энгрома не подтверждён.', 'report_sighting')
