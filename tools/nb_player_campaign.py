@@ -61,6 +61,41 @@ def letter(route):
              'ordinary_gate_fixture': road.admitted}]
 
 
+
+TOPIC_LABELS = {
+    'ask_about_letter': 'отдельно спросить Гаронда о письме',
+    'check_marcos': 'уточнить сведения у Маркоса',
+    'check_storage_again': 'перепроверить, о каком запасе речь',
+    'recheck_marcos': 'переспросить Маркоса',
+    'report_to_garond': 'доложить Гаронду об этой группе',
+    'review_sources': 'вернуться к непроверенным сведениям',
+    'seek_fajeth': 'спросить Файета',
+    'seek_marcos': 'найти Маркоса',
+    'seek_silvestro': 'уточнить сведения о группе Сильвестро',
+    'ask_hagen': 'спросить Хагена о деле',
+    'check_bennet': 'уточнить, вернулся ли Беннет',
+    'check_evidence': 'проверить доказательства',
+    'check_farm': 'отдельно проверить, что известно на ферме',
+    'resume_case': 'вернуться к делу позже',
+    'talk_about_work': 'спросить Беннета о работе',
+    'wait_for_decision': 'дождаться решения Хагена',
+}
+
+
+def run_stage(index, choice, captain):
+    chapter, title, allowed = STAGES[index]
+    if choice not in allowed:
+        labels = '; '.join(f'{n}. {label}' for n,label in enumerate(LABELS[index],1))
+        raise ValueError(f'В главе {chapter} доступны: {labels}.')
+    if captain not in {'jack', 'jorgen'}:
+        raise ValueError('Выберите Джека или Йоргена')
+    play = (letter, mines, bennet, lambda c: voyage(captain, c))[index]
+    return {'chapter': chapter, 'title': title, 'choice': choice, 'trace': play(choice),
+            'next_is_manual_snapshot': index + 1 < len(STAGES), 'imports_previous_facts': False,
+            'changes_engine': False, 'native_verified': False,
+            'checkpoint': 'Отдельный синтетический снимок, не открытие главы.'}
+
+
 class Run:
     def __init__(self):
         self.cursor = 0
@@ -68,18 +103,75 @@ class Run:
     def choose(self, choice, *, captain='jack'):
         if self.cursor >= len(STAGES):
             raise ValueError('Проход уже закончился')
-        chapter, title, allowed = STAGES[self.cursor]
-        if choice not in allowed:
-            raise ValueError(f'В главе {chapter} доступны: {", ".join(allowed)}')
-        if captain not in {'jack', 'jorgen'}:
-            raise ValueError('Выберите Джека или Йоргена')
-        play = (letter, mines, bennet, lambda c: voyage(captain, c))[self.cursor]
-        trace = play(choice)
+        result = run_stage(self.cursor,choice,captain)
         self.cursor += 1
-        return {'chapter': chapter, 'title': title, 'choice': choice, 'trace': trace,
-                'next_is_manual_snapshot': self.cursor < len(STAGES), 'imports_previous_facts': False,
-                'changes_engine': False, 'native_verified': False,
-                'checkpoint': 'Отдельный синтетический снимок, не открытие главы.'}
+        return result
+
+    def revisit(self, choice, *, captain='jack'):
+        if self.cursor == 0:
+            raise ValueError('Сначала пройди один снимок. Повторять пока нечего.')
+        return run_stage(self.cursor - 1,choice,captain)
+
+
+def show_options(index, *, replay=False):
+    chapter, title, _ = STAGES[index]
+    print(f"\n{'Повтор: глава' if replay else 'Глава'} {chapter}. {title}")
+    for number, label in enumerate(LABELS[index],1):
+        print(f'{number}. {label}')
+
+
+def print_result(result):
+    for line in result['trace']:
+        print(f"{line.get('actor', '')}: {line.get('text') or line['result']}")
+        if line.get('options'):
+            topics = [TOPIC_LABELS.get(key,'уточнить следующий шаг у собеседника') for key in line['options']]
+            print('Доступные следующие вопросы в стенде: ' + '; '.join(topics))
+    print(result['checkpoint'])
+
+
+def interactive(run, captain):
+    print('Офлайн-проход. Следующая глава — независимый снимок. Допуски и знания не переносятся.')
+    repeat = False
+    while True:
+        index = run.cursor - 1 if repeat else run.cursor
+        if index < len(STAGES):
+            show_options(index,replay=repeat)
+        else:
+            print('Последний снимок завершён. Можно повторить его или выйти.')
+        if repeat:
+            prompt = 'Номер варианта (b — отменить повтор, q — выйти): '
+        elif run.cursor:
+            prompt = 'Выбор (r — повторить предыдущий снимок, q — выйти): '
+        else:
+            prompt = 'Выбор (q — выйти): '
+        try:
+            choice = input(prompt).strip()
+        except EOFError:
+            return
+        if choice == 'q':
+            return
+        if choice == 'r' and not repeat and run.cursor:
+            repeat = True
+            continue
+        if choice == 'b' and repeat:
+            repeat = False
+            print('Повтор отменён. Следующий снимок на месте.')
+            continue
+        if index >= len(STAGES):
+            print('Доступны повтор предыдущего снимка или выход.')
+            continue
+        allowed = STAGES[index][2]
+        if choice in tuple(str(n) for n in range(1,len(allowed)+1)):
+            choice = allowed[int(choice)-1]
+        try:
+            result = (run.revisit if repeat else run.choose)(choice,captain=captain)
+        except ValueError as exc:
+            print(exc)
+            continue
+        print_result(result)
+        if repeat:
+            print('Сравнение закончено. Порядок снимков не изменился.')
+            repeat = False
 
 
 def main():
@@ -94,30 +186,7 @@ def main():
         for choice in args.choices:
             print(json.dumps(run.choose(choice, captain=args.captain), ensure_ascii=False))
         return
-    print('Офлайн-проход. Следующая глава — независимый снимок. Допуски и знания не переносятся.')
-    while run.cursor < len(STAGES):
-        chapter, title, allowed = STAGES[run.cursor]
-        print(f'\nГлава {chapter}. {title}')
-        for number, label in enumerate(LABELS[run.cursor], 1):
-            print(f'{number}. {label}')
-        try:
-            choice = input('Выбор (q — выйти): ').strip()
-        except EOFError:
-            break
-        if choice == 'q':
-            break
-        if choice in tuple(str(n) for n in range(1, len(allowed)+1)):
-            choice = allowed[int(choice)-1]
-        try:
-            row = run.choose(choice, captain=args.captain)
-        except ValueError as exc:
-            print(exc)
-            continue
-        for line in row['trace']:
-            print(f"{line.get('actor', '')}: {line.get('text') or line['result']}")
-            if line.get('options'):
-                print('Можно обсудить: ' + ', '.join(line['options']))
-        print(row['checkpoint'])
+    interactive(run,args.captain)
 
 
 if __name__ == '__main__':
