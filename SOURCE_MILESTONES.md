@@ -14,3 +14,4 @@ These are verified source-archive snapshots imported now, not original Git commi
 - Replay a fixture without changing continuation — `fadc4d6c52be1692e194d5b73ba0f1e71ddd88ffe2ea177a051ff88318db930f`
 - Make Gritta follow-up choices executable — `ba161607ff36ff522f54c14dbaccea2cca4cd915e292200cd7f72e578b690f7f`
 - Verify three help contracts and scope past replies — `d5b02ea4be1f8f2c89e804616ebda12a1a4373b4081ef6e6dd45c6e0251cfb1c`
+- Prove two alternatives in a chapter-one path — `8117defe0cbb043fba85b8d732e833aac1abec0063589086830042bbc48267ff`
