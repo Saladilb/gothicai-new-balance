@@ -138,21 +138,30 @@ HOME=(Option('ledger','Хоринис: кому отдать книгу Лема
 ACTOR={'hanna':'Ханна','thorben':'Торбен','talbin':'Тальбин','engrom':'Энгром'}
 
 class Menu:
-    def __init__(self):
+    def __init__(self, *, bennet_journey=False):
         self.slots={'ledger':LedgerSlot(),'hunters':HunterSlot()}
+        self.home, self.labels = HOME, dict(ACTOR)
+        if bennet_journey:
+            from nb_ch3_bennet_journey import ACTORS as BENNET_ACTORS, TITLE, BennetJourney
+            self.slots['bennet_journey'] = BennetJourney()
+            self.home = (*self.home, Option('bennet_journey', TITLE))
+            self.labels.update(BENNET_ACTORS)
         self.active=None
 
     def options(self):
         if self.active is None:
-            return HOME
+            return self.home
         return (*self.slots[self.active].options(),Option('back',LABELS['back']))
 
     def message(self):
         if self.active is None:
+            if 'bennet_journey' in self.slots:
+                return ('Независимые офлайн-сцены. В третьей главе решение Хагена, новости Ли, '
+                        'возвращение Беннета и ремонт оправы различаются.')
             return ('Выбери независимый слот. В Хоринисе проверяем владельца книги, в Долине — '
                     'свидетельство. Факты, предметы и незавершённые решения между ними не передаются.')
         slot=self.slots[self.active]
-        return f'{ACTOR[slot.actor]}: {slot.row["text"]}'
+        return f'{self.labels[slot.actor]}: {slot.row["text"]}'
 
     def choose(self,key):
         allowed={o.key for o in self.options()}
@@ -177,8 +186,10 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    menu=Menu()
+    parser.add_argument('--bennet-journey', action='store_true',
+                        help='связать дело Беннета и оправу Ока в одной офлайн-ветке')
+    options=parser.parse_args()
+    menu=Menu(bennet_journey=options.bennet_journey)
     while True:
         print('\n'+menu.message())
         for number,option in enumerate(menu.options(),1):
