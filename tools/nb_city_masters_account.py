@@ -6,6 +6,13 @@ import json
 SEATS = {'matteo': 'shop', 'gritta': 'thorben_house', 'harad': 'smithy', 'bosper': 'bowyer'}
 PAYERS = ('hero', 'gritta')
 CHOICES = ('ask', 'offer_help', 'decline')
+GRITTA_FOLLOWUPS = {
+    'поговорить о помощи': ('hero','help_followup',
+        'Ты за меня вступился делом, а не словами. Я это помню. Но говорить за Маттео или за мастеров не стану.'),
+    'поговорить о товаре': ('gritta','goods_followup',
+        'Я рассчиталась сама. Но спор о ткани и швах от этого не исчез. Не путай оплату с согласием.'),
+}
+FOLLOW_UP = {'помощь':'поговорить о помощи','товар':'поговорить о товаре'}
 ROUTES = ('offer', 'decline', 'hero_paid', 'gritta_paid', 'unshared', 'reload')
 
 
@@ -74,10 +81,15 @@ class Account:
 
         if visit is None or visit is not self._current:
             return say('outside', 'Сейчас этой беседы нет.')
-        if choice not in CHOICES or (choice != 'ask' and visit.actor != 'gritta'):
-            return say('unknown_choice', 'Это не то, о чём мы сейчас говорим.')
         npc = visit.actor
         news = self._news.get(npc)
+        if type(choice) is str and choice in GRITTA_FOLLOWUPS and npc == 'gritta':
+            payer,code,text = GRITTA_FOLLOWUPS[choice]
+            if news != payer:
+                return say('followup_unavailable','У меня нет подтверждения для такого разговора. Начнём с того, что известно.')
+            return say(code,text)
+        if choice not in CHOICES or (choice != 'ask' and npc != 'gritta'):
+            return say('unknown_choice', 'Это не то, о чём мы сейчас говорим.')
         if npc == 'matteo':
             if self._payment:
                 return say('accepted', 'Расчёт я принял. К этому долгу больше не возвращаемся.', 'обычные дела лавки')
@@ -105,7 +117,7 @@ def require(ok):
     if not ok:
         raise RuntimeError('invalid synthetic scene trace')
 
-def demo(route):
+def demo(route, *, follow_up=None):
     auth = object()
     a = Account(auth)
     require(a.load('bench', 1, observer=auth))
@@ -131,11 +143,15 @@ def demo(route):
         if route in ('hero_paid', 'gritta_paid'):
             require(a.heard_matteo(v, 'matteo', observer=auth))
         rows.append(a.talk(v, player_words='Точно заплатил!'))
+        if actor == 'gritta' and follow_up is not None:
+            rows.append(a.talk(v,FOLLOW_UP[follow_up],player_words='Маттео всё подтвердил.'))
     return rows
 
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--path', choices=ROUTES, required=True)
-    for row in demo(p.parse_args().path):
+    p.add_argument('--follow-up', choices=tuple(FOLLOW_UP), help='выбрать один из вопросов Гритте')
+    args=p.parse_args()
+    for row in demo(args.path,follow_up=args.follow_up):
         print(json.dumps(row, ensure_ascii=False))
