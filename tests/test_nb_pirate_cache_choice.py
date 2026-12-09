@@ -45,7 +45,9 @@ class PirateCaseTest(unittest.TestCase):
         self.assertIn('ask_about_entries',self.b.talk(f,'show_ledger')['options'])
         self.assertEqual(self.b.talk(f,'ask_about_entries')['code'],'entries_disputed')
         self.assertEqual(self.b.talk(f,'leave_without_agreement')['code'],'left_without_agreement')
-        self.assertEqual(self.b.talk(f,'ask_about_entries')['code'],'can_show')
+        self.assertEqual(self.b.talk(f,'ask_about_entries')['code'],'closed')
+        fresh=self.go('francis')
+        self.assertEqual(self.b.talk(fresh,'ask_about_entries')['code'],'can_show')
 
     def test_wrong_chapter_and_reload(self):
         c=self.go('cache')

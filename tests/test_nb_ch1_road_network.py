@@ -85,7 +85,7 @@ class ChapterOneRoad(unittest.TestCase):
         t=n.reserve_check(n.scope,'escort',authority=self.auth)
         self.assertEqual(n.check_receipt(n.scope,replace(t),4,admitted=True,authority=self.auth).code,'unmatched_receipt')
         self.assertEqual(n.check_receipt(n.scope,t,4,admitted=True,authority=object()).code,'unmatched_receipt')
-        self.assertEqual(n.check_receipt(n.scope,t,9,admitted=True,authority=self.auth).code,'unmatched_receipt')
+        self.assertEqual(n.check_receipt(n.scope,t,9,admitted=True,authority=self.auth).code,'expired_receipt')
         self.move(n,ROAD,10)
         self.move(n,GATE,11)
         self.assertFalse(n.admitted)

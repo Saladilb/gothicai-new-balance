@@ -4,7 +4,7 @@ from dataclasses import replace
 import json
 
 from nb_cavalorn_vatras_letter import Courier, PATH, VAT, CAV
-from nb_ch1_road_network import FARM, ROAD, GATE, FARM_WORK, RoadNetwork
+from nb_ch1_road_network import FARM, ROAD, GATE, FARM_WORK, ESCORT, RoadNetwork
 from nb_city_aide_route import AIDE, MARKER, SQUARE, QUAY, MARKET, CityAide
 from nb_herb_errand import Errand
 from nb_ordinary_aid import AIDS
@@ -171,11 +171,41 @@ def errand(mode):
     return dict(FLAGS,track='errand',persistence='committed_receipts_per_logical_save',points=points)
 
 
+def gate(mode):
+    """Use the inherited admission engine and report the matched receipt decisions."""
+    auth = object()
+    n = RoadNetwork(world='fixture-gate', branch='expiry-check', player='hero', authority=auth)
+    must(n.observe(n.scope,FARM_WORK,2,authority=auth),'farm observation')
+    must(n.visit(n.scope,ROAD,3,authority=auth),'visit road')
+    must(n.observe(n.scope,ESCORT,6,authority=auth),'direct escort observed')
+    must(n.visit(n.scope,GATE,7,authority=auth),'visit gate')
+    points = []
+    order = n.reserve_check(n.scope,'farm',authority=auth)
+    must(order is not None,'reserve farm')
+    def record(phase,ticket,serial):
+        turn = n.check_receipt(n.scope,ticket,serial,admitted=True,authority=auth)
+        points.append(dict(phase=phase,serial=serial,receipt=turn.code,
+                           line=turn.line,admitted=n.admitted,
+                           farm_reply=n.reply(n.scope,'farm').code,
+                           escort_reply=n.reply(n.scope,'escort').code))
+    if mode=='retry':
+        record('late_farm',order,9)
+        record('out_of_order_farm',order,8)
+        escort = n.reserve_check(n.scope,'escort',authority=auth)
+        record('fresh_escort',escort,10)
+    else:
+        record('in_window_farm',order,8)
+    return dict(FLAGS,track='gate',mode=mode,points=points)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--track',choices=('all','city','errand'),default='all')
+    parser.add_argument('--track',choices=('all','city','errand','gate'),default='all')
     parser.add_argument('--mode',choices=MODES,default='confirmed')
     a=parser.parse_args()
+    if a.track=='gate':
+        print(json.dumps(gate(a.mode),ensure_ascii=False))
+        return
     for name,run in [('city',city),('errand',errand)]:
         if a.track in ('all',name):
             print(json.dumps(run(a.mode),ensure_ascii=False))

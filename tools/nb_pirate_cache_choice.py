@@ -15,13 +15,13 @@ class CacheCase:
         self._observer=observer
         self._epoch=self._serial=self._world=0
         self._turn=None
-        self._hint=self._inspected=self._shown=self._wire_closed=False
+        self._hint=self._inspected=self._shown=self._closed=False
 
     def load(self,epoch,*,observer):
         if observer is not self._observer or type(epoch) is not int or not self._epoch<epoch<=2**63-1:
             return False
         self._epoch,self._serial,self._world,self._turn=epoch,0,0,None
-        self._hint=self._inspected=self._shown=self._wire_closed=False
+        self._hint=self._inspected=self._shown=self._closed=False
         return True
 
     def observe(self,scope,place,chapter,*,observer):
@@ -31,12 +31,12 @@ class CacheCase:
                 or scope.world_epoch<self._world):
             return False
         self._turn,self._serial,self._world=scope,scope.scene,scope.world_epoch
-        self._shown=self._wire_closed=False
+        self._shown=self._closed=False
         return True
 
     def observe_ledger(self,scope,*,observer):
         if (observer is not self._observer or scope is None or scope is not self._turn
-                or scope.actor!='cache' or self._inspected):
+                or self._closed or scope.actor!='cache' or self._inspected):
             return False
         self._inspected=True
         return True
@@ -47,9 +47,11 @@ class CacheCase:
                         code=code,text=line,options=options)
         if scope is None or scope is not self._turn:
             return row('stale','Сейчас здесь этого разговора нет.')
+        if self._closed:
+            return row('closed','Этот разговор уже закончен. Для нового разговора подойди снова.')
         if scope.actor=='samuel':
             if choice in ('drop_topic','leave'):
-                self._wire_closed=True
+                self._closed=True
                 return row('left_samuel','Раз не хочешь об этом, не будем.', 'leave')
             if choice=='ask_for_lead':
                 self._hint=True
@@ -68,7 +70,7 @@ class CacheCase:
                        'inspect_if_present','leave')
         if choice in ('leave','leave_without_agreement'):
             self._shown=False
-            self._wire_closed=True
+            self._closed=True
             return row('left_without_agreement','На этом всё. Хижину я по-прежнему не открою.', 'leave')
         if self._shown:
             if choice=='ask_about_entries':
@@ -89,7 +91,7 @@ class CacheCase:
 
     def wire_view(self, scope, topic=None):
         """NPC-safe view. This is read-only and never executes menu actions."""
-        if scope is None or scope is not self._turn or self._wire_closed:
+        if scope is None or scope is not self._turn or self._closed:
             return None
         if scope.actor == 'samuel' and topic == 'ask_what_was_heard':
             return dict(code='samuel_repeats_hint',
