@@ -138,21 +138,32 @@ HOME=(Option('ledger','Хоринис: кому отдать книгу Лема
 ACTOR={'hanna':'Ханна','thorben':'Торбен','talbin':'Тальбин','engrom':'Энгром'}
 
 class Menu:
-    def __init__(self):
+    def __init__(self, *, monastery=False):
         self.slots={'ledger':LedgerSlot(),'hunters':HunterSlot()}
+        self.home = HOME
+        self.labels = dict(ACTOR)
+        if monastery:
+            from nb_monastery_player_slot import ACTORS, MonasterySlot
+            self.slots['monastery'] = MonasterySlot()
+            self.home = (*self.home, Option('monastery', 'Монастырь: работа у Горакса или Неораса'))
+            self.labels.update(ACTORS)
         self.active=None
 
     def options(self):
         if self.active is None:
-            return HOME
+            return self.home
         return (*self.slots[self.active].options(),Option('back',LABELS['back']))
 
     def message(self):
         if self.active is None:
+            if 'monastery' in self.slots:
+                return ('Выбери независимый сюжет. В монастыре можно сверить запасы или ярлыки, '
+                        'но ни работа, ни записка не меняют вступление в послушники. '
+                        'Наблюдения не переносятся между слотами.')
             return ('Выбери независимый слот. В Хоринисе проверяем владельца книги, в Долине — '
                     'свидетельство. Факты, предметы и незавершённые решения между ними не передаются.')
         slot=self.slots[self.active]
-        return f'{ACTOR[slot.actor]}: {slot.row["text"]}'
+        return f'{self.labels[slot.actor]}: {slot.row["text"]}'
 
     def choose(self,key):
         allowed={o.key for o in self.options()}
@@ -177,8 +188,10 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    menu=Menu()
+    parser.add_argument('--monastery', action='store_true',
+                        help='добавить пошаговую необязательную работу в монастыре')
+    options=parser.parse_args()
+    menu=Menu(monastery=options.monastery)
     while True:
         print('\n'+menu.message())
         for number,option in enumerate(menu.options(),1):
