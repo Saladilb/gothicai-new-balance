@@ -138,21 +138,31 @@ HOME=(Option('ledger','Хоринис: кому отдать книгу Лема
 ACTOR={'hanna':'Ханна','thorben':'Торбен','talbin':'Тальбин','engrom':'Энгром'}
 
 class Menu:
-    def __init__(self):
+    def __init__(self, *, farm_carts=False):
         self.slots={'ledger':LedgerSlot(),'hunters':HunterSlot()}
+        self.home = HOME
+        self.labels = dict(ACTOR)
+        if farm_carts:
+            from nb_akil_cart_slot import ACTORS as FARM_ACTORS, TITLE, FarmCartSlot
+            self.slots['farm_carts'] = FarmCartSlot()
+            self.home = (*self.home, Option('farm_carts', TITLE))
+            self.labels.update(FARM_ACTORS)
         self.active=None
 
     def options(self):
         if self.active is None:
-            return HOME
+            return self.home
         return (*self.slots[self.active].options(),Option('back',LABELS['back']))
 
     def message(self):
         if self.active is None:
+            if 'farm_carts' in self.slots:
+                return ('Независимые офлайн-сцены. На ферме выбор меняет расход доски и обязательство возврата. '
+                        'Эти результаты не переносятся в другие слоты.')
             return ('Выбери независимый слот. В Хоринисе проверяем владельца книги, в Долине — '
                     'свидетельство. Факты, предметы и незавершённые решения между ними не передаются.')
         slot=self.slots[self.active]
-        return f'{ACTOR[slot.actor]}: {slot.row["text"]}'
+        return f'{self.labels[slot.actor]}: {slot.row["text"]}'
 
     def choose(self,key):
         allowed={o.key for o in self.options()}
@@ -177,8 +187,10 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    menu=Menu()
+    parser.add_argument('--farm-carts', action='store_true',
+                        help='добавить вымышленную развилку с телегами на ферме Акила')
+    options=parser.parse_args()
+    menu=Menu(farm_carts=options.farm_carts)
     while True:
         print('\n'+menu.message())
         for number,option in enumerate(menu.options(),1):
