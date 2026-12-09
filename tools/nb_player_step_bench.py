@@ -138,13 +138,19 @@ HOME=(Option('ledger','Хоринис: кому отдать книгу Лема
 ACTOR={'hanna':'Ханна','thorben':'Торбен','talbin':'Тальбин','engrom':'Энгром'}
 
 class Menu:
-    def __init__(self):
+    def __init__(self, *, voyage_journey=False):
         self.slots={'ledger':LedgerSlot(),'hunters':HunterSlot()}
+        self.home, self.labels = HOME, dict(ACTOR)
+        if voyage_journey:
+            from nb_ch5_voyage_journey import ACTORS as VOYAGE_ACTORS, TITLE, VoyageJourney
+            self.slots['voyage_journey'] = VoyageJourney()
+            self.home = (*self.home, Option('voyage_journey', TITLE))
+            self.labels.update(VOYAGE_ACTORS)
         self.active=None
 
     def options(self):
         if self.active is None:
-            return HOME
+            return self.home
         return (*self.slots[self.active].options(),Option('back',LABELS['back']))
 
     def message(self):
@@ -152,7 +158,7 @@ class Menu:
             return ('Выбери независимый слот. В Хоринисе проверяем владельца книги, в Долине — '
                     'свидетельство. Факты, предметы и незавершённые решения между ними не передаются.')
         slot=self.slots[self.active]
-        return f'{ACTOR[slot.actor]}: {slot.row["text"]}'
+        return f'{self.labels[slot.actor]}: {slot.row["text"]}'
 
     def choose(self,key):
         allowed={o.key for o in self.options()}
@@ -177,8 +183,10 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    menu=Menu()
+    parser.add_argument('--voyage-journey', action='store_true',
+                        help='выбор капитана и независимая проверка прибытия')
+    options=parser.parse_args()
+    menu=Menu(voyage_journey=options.voyage_journey)
     while True:
         print('\n'+menu.message())
         for number,option in enumerate(menu.options(),1):
