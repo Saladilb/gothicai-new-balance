@@ -138,21 +138,31 @@ HOME=(Option('ledger','Хоринис: кому отдать книгу Лема
 ACTOR={'hanna':'Ханна','thorben':'Торбен','talbin':'Тальбин','engrom':'Энгром'}
 
 class Menu:
-    def __init__(self):
+    def __init__(self, *, crew_witnesses=False):
         self.slots={'ledger':LedgerSlot(),'hunters':HunterSlot()}
+        self.home=HOME
+        self.labels=dict(ACTOR)
+        if crew_witnesses:
+            from nb_crew_witness_slot import ACTORS as CREW_ACTORS, TITLE, CrewWitnessSlot
+            self.slots['crew_witnesses']=CrewWitnessSlot()
+            self.home=(*self.home, Option('crew_witnesses', TITLE))
+            self.labels.update(CREW_ACTORS)
         self.active=None
 
     def options(self):
         if self.active is None:
-            return HOME
+            return self.home
         return (*self.slots[self.active].options(),Option('back',LABELS['back']))
 
     def message(self):
         if self.active is None:
+            if 'crew_witnesses' in self.slots:
+                return ('Независимые офлайн-сцены. У Ирдората можно проверить показания или оставить предупреждение. '
+                        'Заключение ничего не открывает в самой игре.')
             return ('Выбери независимый слот. В Хоринисе проверяем владельца книги, в Долине — '
                     'свидетельство. Факты, предметы и незавершённые решения между ними не передаются.')
         slot=self.slots[self.active]
-        return f'{ACTOR[slot.actor]}: {slot.row["text"]}'
+        return f'{self.labels[slot.actor]}: {slot.row["text"]}'
 
     def choose(self,key):
         allowed={o.key for o in self.options()}
@@ -177,8 +187,10 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    menu=Menu()
+    parser.add_argument('--crew-witnesses', action='store_true',
+                        help='добавить вымышленный спор свидетелей у Ирдората')
+    args=parser.parse_args()
+    menu=Menu(crew_witnesses=args.crew_witnesses)
     while True:
         print('\n'+menu.message())
         for number,option in enumerate(menu.options(),1):
