@@ -138,21 +138,34 @@ HOME=(Option('ledger','Хоринис: кому отдать книгу Лема
 ACTOR={'hanna':'Ханна','thorben':'Торбен','talbin':'Тальбин','engrom':'Энгром'}
 
 class Menu:
-    def __init__(self):
+    def __init__(self, *, regional=False):
         self.slots={'ledger':LedgerSlot(),'hunters':HunterSlot()}
+        self.turn_revision=0
+        self.home=HOME
+        self.labels=dict(ACTOR)
+        if regional:
+            from nb_regional_player_slots import REGIONS, ACTORS
+            for key, title, slot in REGIONS:
+                self.slots[key]=slot()
+                self.home=(*self.home, Option(key,title))
+            self.labels.update(ACTORS)
         self.active=None
 
     def options(self):
         if self.active is None:
-            return HOME
+            return self.home
         return (*self.slots[self.active].options(),Option('back',LABELS['back']))
 
     def message(self):
         if self.active is None:
+            if len(self.home)>len(HOME):
+                return ('Выбери одну из четырёх независимых сцен в трёх регионах. '
+                        'Предметы, допуски и знания не переходят в другой слот. '
+                        'Можно выйти в меню посреди разговора.')
             return ('Выбери независимый слот. В Хоринисе проверяем владельца книги, в Долине — '
                     'свидетельство. Факты, предметы и незавершённые решения между ними не передаются.')
         slot=self.slots[self.active]
-        return f'{ACTOR[slot.actor]}: {slot.row["text"]}'
+        return f'{self.labels[slot.actor]}: {slot.row["text"]}'
 
     def choose(self,key):
         allowed={o.key for o in self.options()}
@@ -165,6 +178,7 @@ class Menu:
             self.active=key
         else:
             self.slots[self.active].choose(key)
+        self.turn_revision+=1
         return True
 
     def input(self,line):
@@ -172,19 +186,30 @@ class Menu:
         choices=self.options()
         if v in tuple(str(i) for i in range(1,len(choices)+1)):
             v=choices[int(v)-1].key
-        return self.choose(v)
+        if self.choose(v):
+            return True
+        if self.active in {'pirates','recon'}:
+            from nb_regional_player_speech import resolve, apply
+            return apply(self,resolve(self,v))
+        return False
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
-    menu=Menu()
+    parser.add_argument('--regional', action='store_true',
+                        help='добавить пошаговые сцены Яркендара и разведки Долины')
+    options=parser.parse_args()
+    menu=Menu(regional=options.regional)
+    if options.regional:
+        print('В диалогах пиратов и разведки можно написать короткую просьбу. '
+              'Проверку наблюдений выбирай отдельной кнопкой по номеру.')
     while True:
         print('\n'+menu.message())
         for number,option in enumerate(menu.options(),1):
             print(f'{number}. {option.label}')
         try:
-            choice=input('Номер варианта, q — выйти: ')
+            prompt='Номер или короткая просьба' if menu.active in {'pirates','recon'} else 'Номер варианта'
+            choice=input(f'{prompt}, q — выйти: ')
         except EOFError:
             break
         if choice.strip()=='q':
