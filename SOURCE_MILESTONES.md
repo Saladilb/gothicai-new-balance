@@ -10,3 +10,4 @@ These are verified source-archive snapshots imported now, not original Git commi
 - Retire closed pirate scenes and expired admissions — `6e5a06d4425cb64ae589233bade813db2d56d8f6f963d9cc42587652980b437c`
 - Measure local context envelopes across scenes — `0ab61b74fc51fb7737c903ff34088f92e9de4033b4e111e71cd48da3e2bad1a4`
 - Exercise a limited warning on Onar farm — `b97073a559aec46a2b574fad665abbcb43f693b73206d99b2cd36b3366cbaaf8`
+- Preserve independent evidence leads — `0bdfdcc78595cc77827c0634c9c845f96096ad09982d269a3472610a11d9873c`

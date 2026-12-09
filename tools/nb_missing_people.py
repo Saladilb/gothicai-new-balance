@@ -86,12 +86,18 @@ class Investigation:
             line, options = 'Она ушла не одна. Я видел, как её увели к лесу за двором Секоба. Дальше сам не видел.', ()
         elif self._node == 'verify_destination':
             line, options = 'Сверим, кому был адресован приказ и куда повели людей. Вернулись ли они, нужно проверять отдельно.', ()
+        elif {'vatras_saw_note','elvrich_testimony'} <= self._seen:
+            line = ('По словам Эльвриха можно заняться следом Люсии. Бумагу я тоже видел: куда она ведёт, проверим отдельно. '
+                    'Ни то, ни другое ещё не говорит, что стало со всеми пропавшими.')
+            # The eyewitness and the presented document independently support their own next conversation.
+            options = ('verify_destination','follow_lucia','farm')
         elif 'vatras_saw_note' in self._seen:
             line, options = 'Я видел бумагу. Теперь можем проверить, куда она ведёт; это ещё не значит, что люди вернулись.', ('verify_destination',)
-        elif 'raven_note_observed' in self._seen:
-            line, options = 'С тобой была бумага из лагеря, но я ещё не видел её. Покажи, что в ней.', ()
         elif 'elvrich_testimony' in self._seen:
+            # Holding an unrelated, unpresented paper must not hide an already supported lead.
             line, options = 'Это рассказ одного спасшегося. Дальше можно искать след Люсии; судьба всех остальных не доказана.', ('follow_lucia','farm')
+        elif 'raven_note_observed' in self._seen:
+            line, options = 'Бумагу я не видел. Если хочешь о ней поговорить, покажи, что в ней.', ()
         elif 'dexter_statement' in self._seen:
             line, options = 'Слова Декстера стоит проверить независимо. Поищи очевидца или вернись за документом.', ('witness','camp')
         else:
@@ -109,31 +115,47 @@ class Investigation:
         self._node,self._turn=chosen,None
         return True
 
+def plan(path):
+    if path == 'witness':
+        return (('harbor',()),('witness',('elvrich_testimony',)),('report',()),('follow_lucia',()))
+    if path in ('statement','document','unpresented'):
+        note = () if path=='statement' else ('raven_note_observed',)
+        shown = ('vatras_saw_note',) if path=='document' else ()
+        return (('harbor',()),('farm',()),('camp',('dexter_statement',*note)),('report',shown),
+                *((('verify_destination',()),) if shown else ()))
+    if path in ('mixed-private','mixed-lucia','mixed-document'):
+        return (('harbor',()),('farm',()),('camp',('dexter_statement',)),('report',()),
+                ('witness',('elvrich_testimony',)),('report',()),('farm',()),
+                ('camp',('raven_note_observed',)),
+                ('report', () if path=='mixed-private' else ('vatras_saw_note',)),
+                ('verify_destination' if path=='mixed-document' else 'follow_lucia',()))
+    raise ValueError('unknown branch')
+
+
 def walkthrough(path):
-    auth=object()
-    g=Investigation(auth)
-    g.load(1,authority=auth)
-    seq={
-        'witness':('harbor','witness','report','follow_lucia'),
-        'statement':('harbor','farm','camp','report'),
-        'document':('harbor','farm','camp','report','verify_destination'),
-        'unpresented':('harbor','farm','camp','report'),
-    }[path]
-    rows=[]
-    for i,node in enumerate(seq,1):
-        actor,_,zone,_=NODES[node]
-        turn=g.observe(Scope(1,i,i,actor),zone,authority=auth)
-        if node=='witness': assert g.evidence(turn,'elvrich_testimony',authority=auth)
-        if node=='camp':
-            assert g.evidence(turn,'dexter_statement',authority=auth)
-            if path in ('document','unpresented'): assert g.evidence(turn,'raven_note_observed',authority=auth)
-        if node=='report' and path=='document':
-            assert g.evidence(turn,'vatras_saw_note',authority=auth)
+    auth = object()
+    g = Investigation(auth)
+    if not g.load(1,authority=auth):
+        raise RuntimeError('invalid fixture setup')
+    seq = plan(path)
+    rows = []
+    for i, (node,events) in enumerate(seq,1):
+        actor,_,zone,_ = NODES[node]
+        turn = g.observe(Scope(1,i,i,actor),zone,authority=auth)
+        if turn is None:
+            raise RuntimeError('invalid fixture scene')
+        for event in events:
+            if not g.evidence(turn,event,authority=auth):
+                raise RuntimeError('invalid fixture evidence')
         rows.append(g.inspect(turn))
-        if i<len(seq): assert g.advance(turn,seq[i])
+        if i<len(seq) and not g.advance(turn,seq[i][0]):
+            raise RuntimeError('invalid fixture transition: '+node+' → '+seq[i][0])
     return rows
 
+
 if __name__ == '__main__':
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--path',choices=('witness','statement','document','unpresented'),default='witness')
-    print(json.dumps(walkthrough(p.parse_args().path),ensure_ascii=False))
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--path',choices=('witness','statement','document','unpresented',
+                                    'mixed-private','mixed-lucia','mixed-document'),required=True)
+    arg = p.parse_args()
+    print(json.dumps(walkthrough(arg.path),ensure_ascii=False))
