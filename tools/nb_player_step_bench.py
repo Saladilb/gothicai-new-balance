@@ -177,7 +177,11 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument('--workshop-access', action='store_true', help='офлайн-выбор ограниченного места у наставника')
+    options=parser.parse_args()
+    if options.workshop_access:
+        from nb_workshop_access import play
+        return play()
     menu=Menu()
     while True:
         print('\n'+menu.message())
