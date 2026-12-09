@@ -7,3 +7,5 @@ Python 3.11+: `PYTHONPATH=tools:tests python -B -m unittest discover -s tests -p
 Branches: `feature/*` → PR to `dev` → reviewed release to `main`. See SOURCE_MILESTONES.md for the imported steps. Historical snapshot imports recorded prospectively, not recovered original commits.
 
 GothicAI upstream: https://github.com/kaifaty/GothicAI (Kaifat, MIT; original notice in LICENSE_GothicAI). No additional downstream license grant is stated here for independent contributions, and no rights to Gothic II, New Balance or SDK are granted.
+
+**Офлайн-обещания:** `--promise-checkpoints` в пошаговом меню; две независимые обратимые истории, [описание](PROMISE_CHECKPOINTS.ru.md).

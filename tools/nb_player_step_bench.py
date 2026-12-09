@@ -177,7 +177,12 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument('--promise-checkpoints', action='store_true',
+                        help='выбрать независимые истории с контрольными точками обещаний')
+    options=parser.parse_args()
+    if options.promise_checkpoints:
+        from nb_promise_checkpoints import play
+        return play()
     menu=Menu()
     while True:
         print('\n'+menu.message())
