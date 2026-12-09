@@ -35,6 +35,19 @@ class HerbErrandTests(unittest.TestCase):
             self.assertTrue(all(not(r['native_verified'] or r['game_actions'] or r['quest_progress_changed']
                                     or r['reward_granted']) for r in rows))
 
+    def test_cli_pickup_retry_marks_pending_cancelled_and_confirmed_as_distinct(self):
+        p=Path(__file__).resolve().parents[1]/'tools'/'nb_herb_errand.py'
+        rows=json.loads(subprocess.run([sys.executable,'-B',str(p),'--mode','pickup-retry'],
+                                       text=True,capture_output=True,check=True,timeout=5).stdout)
+        self.assertEqual([r['result'] for r in rows],[
+            'ordinary_conversation','errand_available','pickup_possible','pickup_pending',
+            'pickup_declined','pickup_pending','parcel_has_recipient','parcel_not_delivered'])
+        self.assertEqual(rows[3]['options'],['wait_for_pickup_receipt','decline_pickup'])
+        self.assertEqual(rows[4]['options'],['accept_pickup'])
+        self.assertEqual(rows[-1]['options'],['present_package'])
+        self.assertTrue(all(not(r['native_verified'] or r['game_actions'] or r['quest_progress_changed']
+                                or r['reward_granted']) for r in rows))
+
     def test_refusal_does_not_close_errand_and_sagitta_cannot_receive_for_thekla(self):
         t=self.enter('thekla')
         self.assertTrue(self.b.task_choice(t,False,authority=self.auth))

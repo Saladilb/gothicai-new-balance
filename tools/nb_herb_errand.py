@@ -98,7 +98,13 @@ class Errand:
         elif not self._requested:
             code,line,options='no_local_errand','Если Текла тебя прислала, сначала уточни поручение у неё. Я не выдаю травы по одному имени.',('talk_to_thekla',)
         else:
-            code,line,options='pickup_possible','Свёрток для Теклы есть. Если берёшь, береги его в дороге.',('accept_pickup',)
+            pickup_state=self._aid.ask(scope)['result']
+            if pickup_state=='await_receipt':
+                code,line,options='pickup_pending','Ты согласился взять свёрток. Пока передачу не подтвердили, он у меня.',('wait_for_pickup_receipt','decline_pickup')
+            elif pickup_state=='declined_open':
+                code,line,options='pickup_declined','Свёрток остаётся здесь. Если передумаешь, можешь снова согласиться его забрать.',('accept_pickup',)
+            else:
+                code,line,options='pickup_possible','Свёрток для Теклы есть. Если берёшь, береги его в дороге.',('accept_pickup','decline_pickup')
         a='Текла' if scope.actor=='thekla' else 'Сагитта'
         ref='DIA_BAU_913_Thekla.d#L325-L467' if scope.actor=='thekla' else 'DIA_BAU_980_Sagitta.d#L492-L520'
         return dict(FLAGS,result=code,text=line,actor=a,options=list(options),source=ROOT+ref,
@@ -112,6 +118,18 @@ def demo(mode):
     rows.append(b.ask(t))
     s=b.observe(Scope(1,2,2,'sagitta'),'healer_cave',authority=auth)
     rows.append(b.ask(s))
+    if mode=='pickup-retry':
+        old=b.pickup_choice(s,True,authority=auth)
+        rows.append(b.ask(s))
+        b.pickup_choice(s,False,authority=auth)
+        rows.append(b.ask(s))
+        assert not b.pickup_receipt(s,old,outgoing=(),incoming=AIDS['sagitta'].yields,authority=auth)
+        new=b.pickup_choice(s,True,authority=auth)
+        assert new is not None and new is not old
+        rows.append(b.ask(s))
+        assert not b.pickup_receipt(s,old,outgoing=(),incoming=AIDS['sagitta'].yields,authority=auth)
+        assert b.pickup_receipt(s,new,outgoing=(),incoming=AIDS['sagitta'].yields,authority=auth)
+        rows.append(b.ask(s))
     if mode in ('picked_up','delivered'):
         parcel=b.pickup_choice(s,True,authority=auth)
         assert b.pickup_receipt(s,parcel,outgoing=(),incoming=AIDS['sagitta'].yields,authority=auth)
@@ -124,5 +142,5 @@ def demo(mode):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--mode',choices=('declined','accepted','picked_up','delivered'),default='picked_up')
+    p.add_argument('--mode',choices=('declined','accepted','picked_up','delivered','pickup-retry'),default='picked_up')
     print(json.dumps(demo(p.parse_args().mode),ensure_ascii=False))
