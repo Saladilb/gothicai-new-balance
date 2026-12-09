@@ -177,7 +177,11 @@ class Menu:
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument('--harbor-allocation', action='store_true', help='офлайн-выбор назначения груза')
+    options=parser.parse_args()
+    if options.harbor_allocation:
+        from nb_harbor_allocation import play
+        return play()
     menu=Menu()
     while True:
         print('\n'+menu.message())
